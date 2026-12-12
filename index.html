@@ -89,7 +89,7 @@
         <div id="quizScreen" class="screen">
             <div class="container">
                 <div class="quiz-header">
-                    <button onclick="backToMenu()">Артқа</button>
+                    <button onclick="backToMenu()">Мәзір</button>
                     <div class="progress">
                         <span id="currentQuestion">1</span> / <span id="totalQuestions">10</span>
                     </div>
@@ -102,8 +102,9 @@
                 </div>
                 
                 <div class="quiz-footer">
+                    <button id="prevBtn" onclick="prevQuestion()">← Артқа</button>
                     <button id="checkBtn" onclick="checkAnswer()">Тексеру</button>
-                    <button id="nextBtn" onclick="nextQuestion()" style="display: none;">Келесі</button>
+                    <button id="nextBtn" onclick="nextQuestion()">Келесі →</button>
                 </div>
             </div>
         </div>
