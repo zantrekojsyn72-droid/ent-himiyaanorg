@@ -62,17 +62,17 @@
                 <div class="mode-selection">
                     <h2>Режимді таңдаңыз</h2>
                     
-                    <div class="mode-card" onclick="startMode('training')">
+                    <div class="mode-card active" data-mode="training" onclick="startMode('training')">
                         <h3>Жаттығу</h3>
                         <p>Сұрақтарды таңдап, жауаптарды бірден көру</p>
                     </div>
                     
-                    <div class="mode-card" onclick="startMode('exam')">
+                    <div class="mode-card" data-mode="exam" onclick="startMode('exam')">
                         <h3>Емтихан</h3>
                         <p>Уақыт шектеулі, нәтиже соңында көрсетіледі</p>
                     </div>
                     
-                    <div class="mode-card" onclick="startMode('mistakes')">
+                    <div class="mode-card" data-mode="mistakes" onclick="startMode('mistakes')">
                         <h3>Қателермен жұмыс</h3>
                         <p>Бұрын қате жауап берген сұрақтар</p>
                     </div>
@@ -95,6 +95,8 @@
                     </div>
                     <div id="timer" class="timer" style="display: none;">10:00</div>
                 </div>
+                
+                <div id="modeLabel" class="mode-label"></div>
                 
                 <div class="question-container">
                     <h2 id="questionText"></h2>
