@@ -552,16 +552,7 @@ const questionsData = {
                     ]
                 }
             ]
-        }
-    ]
-};
-
-// Экспорт для использования в других файлах
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = questionsData;
-}
-// Продолжение questions.js - темы 3, 4, 5
-
+        },
         {
             id: 3,
             name: {
@@ -1121,7 +1112,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 6,
             name: {
@@ -1733,7 +1724,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 9,
             name: {
@@ -2371,7 +2362,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 12,
             name: {
@@ -3425,7 +3416,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 15,
             name: {
@@ -4284,7 +4275,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 18,
             name: {
@@ -4701,7 +4692,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 21,
             name: {
@@ -5339,7 +5330,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 24,
             name: {
@@ -5925,7 +5916,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 27,
             name: {
@@ -6342,7 +6333,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     ]
                 }
             ]
-        }
+        },
         {
             id: 30,
             name: {
