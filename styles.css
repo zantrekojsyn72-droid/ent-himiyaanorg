@@ -92,8 +92,15 @@ button {
     transition: background 0.3s;
 }
 
-button:hover {
-    background: #5568d3;
+@media (hover: hover) {
+    button:hover {
+        background: #5568d3;
+    }
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 
 a {
@@ -182,6 +189,7 @@ a:hover {
 }
 
 .topics {
+    margin-bottom: 30px;
     background: white;
     padding: 20px;
     border-radius: 15px;
@@ -265,9 +273,11 @@ a:hover {
     transition: all 0.3s;
 }
 
-.answer-option:hover {
-    background: #e8e8e8;
-    border-color: #667eea;
+@media (hover: hover) {
+    .answer-option:hover:not(.selected):not(.correct):not(.incorrect) {
+        background: #e8e8e8;
+        border-color: #667eea;
+    }
 }
 
 .answer-option.selected {
@@ -340,7 +350,37 @@ a:hover {
 
 @media (max-width: 768px) {
     .stats {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    
+    .stat-card {
+        padding: 12px 6px;
+    }
+    
+    .stat-card h3 {
+        font-size: 12px;
+    }
+    
+    .stat-card p {
+        font-size: 24px;
+    }
+    
+    .topics {
+        margin-bottom: 20px;
+    }
+    
+    .question-container {
+        min-height: 0;
+    }
+    
+    .question-container h2 {
+        font-size: 19px;
+    }
+    
+    .answer-option {
+        padding: 14px;
+        margin: 10px 0;
     }
     
     .results-stats {
@@ -350,4 +390,24 @@ a:hover {
     .question-container {
         padding: 20px;
     }
+}
+
+/* Компактные режимы на телефоне */
+@media (max-width: 768px) {
+    .mode-selection {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 20px;
+    }
+    .mode-selection h2, .mode-card p { display: none; }
+    .mode-card {
+        margin: 0;
+        padding: 12px 6px;
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .mode-card h3 { margin: 0; font-size: 13px; }
 }
