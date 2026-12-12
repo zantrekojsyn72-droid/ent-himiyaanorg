@@ -22,7 +22,7 @@ const db = getFirestore(app);
 // Глобальные переменные
 let currentUser = null;
 let currentLanguage = 'kk';
-let currentMode = null;
+let currentMode = 'training';
 let currentTopic = null;
 let currentQuestionIndex = 0;
 let userAnswers = [];
@@ -183,9 +183,19 @@ function renderTopics(progress) {
     });
 }
 
+// Галочка на выбранном режиме и его название над вопросом
+function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.mode === mode);
+    });
+    const title = document.querySelector(`.mode-card[data-mode="${mode}"] h3`).textContent;
+    document.getElementById('modeLabel').textContent = '✓ ' + title;
+}
+
 // Выбор режима
 function startMode(mode) {
-    currentMode = mode;
+    setMode(mode);
     currentTopic = null;
     
     if (mode === 'mistakes') {
@@ -195,6 +205,8 @@ function startMode(mode) {
 
 // Выбор темы
 function selectTopic(topicId) {
+    // по теме нельзя идти в режиме ошибок
+    setMode(currentMode === 'mistakes' ? 'training' : currentMode);
     currentTopic = topicId;
     currentQuestionIndex = 0;
     userAnswers = [];
@@ -425,6 +437,7 @@ async function loadMistakes() {
     
     if (!data.mistakes || data.mistakes.length === 0) {
         alert('Қателер жоқ');
+        setMode('training');
         backToMenu();
         return;
     }
