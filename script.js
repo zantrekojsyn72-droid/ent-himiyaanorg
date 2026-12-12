@@ -118,15 +118,29 @@ function showScreen(screenId) {
     document.getElementById(screenId).classList.add('active');
 }
 
+// Пустой прогресс (для нового пользователя или если база недоступна)
+function emptyData() {
+    return { progress: {}, mistakes: [], stats: { totalAnswered: 0, correctAnswers: 0 } };
+}
+
 // Загрузка данных пользователя
 async function loadUserData() {
+    // Темы показываем сразу, не дожидаясь ответа базы
+    const empty = emptyData();
+    updateStats(empty.stats, empty.progress);
+    renderTopics(empty.progress);
+
     if (!currentUser) return;
-    
-    const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-    if (userDoc.exists()) {
-        const data = userDoc.data();
-        updateStats(data.stats, data.progress);
-        renderTopics(data.progress);
+
+    try {
+        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
+        if (userDoc.exists()) {
+            const data = { ...emptyData(), ...userDoc.data() };
+            updateStats(data.stats, data.progress);
+            renderTopics(data.progress);
+        }
+    } catch (error) {
+        console.error('Firestore:', error);
     }
 }
 
@@ -304,10 +318,10 @@ async function checkAnswer() {
         correct: isCorrect
     });
     
-    await updateUserStats(isCorrect, question.id, currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic);
-    
     document.getElementById('checkBtn').style.display = 'none';
     document.getElementById('nextBtn').style.display = 'block';
+
+    await updateUserStats(isCorrect, question.id, currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic);
 }
 
 // Обновление статистики пользователя
@@ -315,8 +329,9 @@ async function updateUserStats(isCorrect, questionId, topicId) {
     if (!currentUser) return;
     
     const userRef = doc(db, "users", currentUser.uid);
+    try {
     const userDoc = await getDoc(userRef);
-    const data = userDoc.data();
+    const data = { ...emptyData(), ...(userDoc.exists() ? userDoc.data() : {}) };
     
     data.stats.totalAnswered++;
     if (isCorrect) data.stats.correctAnswers++;
@@ -339,11 +354,14 @@ async function updateUserStats(isCorrect, questionId, topicId) {
         data.mistakes = data.mistakes.filter(m => m !== mistakeKey);
     }
     
-    await updateDoc(userRef, {
+    await setDoc(userRef, {
         stats: data.stats,
         progress: data.progress,
         mistakes: data.mistakes
-    });
+    }, { merge: true });
+    } catch (error) {
+        console.error('Firestore:', error);
+    }
 }
 
 // Следующий вопрос
@@ -369,8 +387,14 @@ function nextQuestion() {
 async function loadMistakes() {
     if (!currentUser) return;
     
-    const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-    const data = userDoc.data();
+    let data = emptyData();
+    try {
+        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
+        if (userDoc.exists()) data = { ...data, ...userDoc.data() };
+    } catch (error) {
+        alert('Қате: ' + error.message);
+        return;
+    }
     
     if (!data.mistakes || data.mistakes.length === 0) {
         alert('Қателер жоқ');
