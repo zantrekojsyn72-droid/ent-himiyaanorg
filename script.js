@@ -27,6 +27,7 @@ let currentTopic = null;
 let currentQuestionIndex = 0;
 let userAnswers = [];
 let currentMistakes = [];
+let answered = {}; // проверенные ответы: номер вопроса -> выбранный вариант
 
 // Делаем функции доступными для кнопок в HTML
 window.setLanguage = setLanguage;
@@ -39,6 +40,7 @@ window.startMode = startMode;
 window.backToMenu = backToMenu;
 window.checkAnswer = checkAnswer;
 window.nextQuestion = nextQuestion;
+window.prevQuestion = prevQuestion;
 
 // Установка языка
 function setLanguage(lang) {
@@ -196,6 +198,7 @@ function selectTopic(topicId) {
     currentTopic = topicId;
     currentQuestionIndex = 0;
     userAnswers = [];
+    answered = {};
     
     showScreen('quizScreen');
     loadQuestion();
@@ -224,8 +227,7 @@ function loadQuestion() {
         answersContainer.appendChild(answerDiv);
     });
     
-    document.getElementById('checkBtn').style.display = 'block';
-    document.getElementById('nextBtn').style.display = 'none';
+    showState(question);
 }
 
 // Загрузка вопроса из ошибок
@@ -269,8 +271,40 @@ function loadMistakeQuestion() {
         answersContainer.appendChild(answerDiv);
     });
     
-    document.getElementById('checkBtn').style.display = 'block';
-    document.getElementById('nextBtn').style.display = 'none';
+    showState(question);
+}
+
+// Кнопки перехода и уже проверенный ответ
+function showState(question) {
+    const total = currentTopic === 'mistakes'
+        ? currentMistakes.length
+        : questionsData.topics.find(t => t.id === currentTopic).questions.length;
+    const saved = answered[currentQuestionIndex];
+    
+    document.getElementById('prevBtn').disabled = currentQuestionIndex === 0;
+    document.getElementById('nextBtn').textContent = currentQuestionIndex === total - 1 ? 'Аяқтау' : 'Келесі →';
+    document.getElementById('checkBtn').style.display = saved === undefined ? 'block' : 'none';
+    if (saved !== undefined) markAnswers(question, saved);
+}
+
+// Подсветка правильного и неправильного ответа
+function markAnswers(question, selectedIndex) {
+    document.querySelectorAll('.answer-option').forEach((el, i) => {
+        if (question.answers[i].correct) {
+            el.classList.add('correct');
+        } else if (i === selectedIndex) {
+            el.classList.add('incorrect');
+        }
+        el.onclick = null;
+    });
+}
+
+// Предыдущий вопрос
+function prevQuestion() {
+    if (currentQuestionIndex === 0) return;
+    currentQuestionIndex--;
+    if (currentTopic === 'mistakes') loadMistakeQuestion();
+    else loadQuestion();
 }
 
 // Выбор ответа
@@ -303,14 +337,8 @@ async function checkAnswer() {
     
     const isCorrect = question.answers[selectedIndex].correct;
     
-    document.querySelectorAll('.answer-option').forEach((el, i) => {
-        if (question.answers[i].correct) {
-            el.classList.add('correct');
-        } else if (i === selectedIndex && !isCorrect) {
-            el.classList.add('incorrect');
-        }
-        el.onclick = null;
-    });
+    answered[currentQuestionIndex] = selectedIndex;
+    markAnswers(question, selectedIndex);
     
     userAnswers.push({
         questionId: question.id,
@@ -319,7 +347,6 @@ async function checkAnswer() {
     });
     
     document.getElementById('checkBtn').style.display = 'none';
-    document.getElementById('nextBtn').style.display = 'block';
 
     await updateUserStats(isCorrect, question.id, currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic);
 }
@@ -406,6 +433,7 @@ async function loadMistakes() {
     currentQuestionIndex = 0;
     userAnswers = [];
     currentMistakes = data.mistakes;
+    answered = {};
     
     showScreen('quizScreen');
     loadMistakeQuestion();
