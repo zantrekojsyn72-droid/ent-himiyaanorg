@@ -3,8 +3,27 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, si
     from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, updateDoc } 
     from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
 
-// ВАЖНО: Вставь сюда свой firebaseConfig из Firebase Console!
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBldsauwYpaRas28xh6CpUTi5r--_Q1WVs",
+  authDomain: "ent-himiyaanorg.firebaseapp.com",
+  projectId: "ent-himiyaanorg",
+  storageBucket: "ent-himiyaanorg.firebasestorage.app",
+  messagingSenderId: "698482182906",
+  appId: "1:698482182906:web:629750c08772317a045743",
+  measurementId: "G-TRQ18KWCM7"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 const firebaseConfig = {
     apiKey: "ТВОЙ_API_KEY",
     authDomain: "ТВОЙ_PROJECT.firebaseapp.com",
