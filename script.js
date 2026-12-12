@@ -19,466 +19,384 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Глобальные переменные
+const T = {
+    kk: { title: 'ЕНТ Химия', login: 'Кіру', register: 'Тіркелу', password: 'Құпия сөз', password2: 'Құпия сөзді растау',
+        noAccount: 'Аккаунт жоқ па?', hasAccount: 'Аккаунт бар ма?', logout: 'Шығу', total: 'Барлық сұрақтар', done: 'Аяқталған',
+        accuracy: 'Дұрыс жауаптар', chooseMode: 'Режимді таңдаңыз', chooseTopic: 'Тақырыпты таңдаңыз', training: 'Жаттығу',
+        exam: 'Емтихан', mistakes: 'Қателермен жұмыс', menu: 'Мәзір', prev: '← Артқа', next: 'Келесі →', finish: 'Аяқтау',
+        check: 'Тексеру', finishExam: 'Емтиханды аяқтау', results: 'Нәтижелер', correct: 'Дұрыс', wrong: 'Қате', score: 'Ұпай',
+        toMenu: 'Мәзірге', allTopics: 'Барлық тақырыптардан 20 сұрақ', yours: 'Сіздің жауабыңыз', right: 'Дұрыс жауап', none: 'жауап жоқ',
+        pick: 'Жауапты таңдаңыз', mismatch: 'Құпия сөздер сәйкес келмейді', error: 'Қате: ', noMistakes: 'Қателер жоқ',
+        leave: 'Емтиханнан шығасыз ба? Нәтиже сақталмайды.', unanswered: 'Жауапсыз сұрақтар бар. Аяқтайсыз ба?',
+        noExplanation: 'Бұл сұраққа түсіндірме әлі қосылмаған.',
+        hint_training: 'Жауап бірден тексеріледі.', hint_exam: 'Әр сұраққа 1 минут, ең көбі 20 сұрақ. Нәтиже соңында көрсетіледі.',
+        hint_mistakes: 'Қате жауап берген сұрақтар, түсіндірмесімен.' },
+    ru: { title: 'ЕНТ Химия', login: 'Вход', register: 'Регистрация', password: 'Пароль', password2: 'Повторите пароль',
+        noAccount: 'Нет аккаунта?', hasAccount: 'Уже есть аккаунт?', logout: 'Выйти', total: 'Всего вопросов', done: 'Пройдено',
+        accuracy: 'Верных ответов', chooseMode: 'Выберите режим', chooseTopic: 'Выберите тему', training: 'Тренировка',
+        exam: 'Экзамен', mistakes: 'Работа над ошибками', menu: 'Меню', prev: '← Назад', next: 'Дальше →', finish: 'Завершить',
+        check: 'Проверить', finishExam: 'Завершить экзамен', results: 'Результаты', correct: 'Верно', wrong: 'Неверно', score: 'Балл',
+        toMenu: 'В меню', allTopics: '20 вопросов из всех тем', yours: 'Ваш ответ', right: 'Правильный ответ', none: 'нет ответа',
+        pick: 'Выберите ответ', mismatch: 'Пароли не совпадают', error: 'Ошибка: ', noMistakes: 'Ошибок нет',
+        leave: 'Выйти из экзамена? Результат не сохранится.', unanswered: 'Есть вопросы без ответа. Завершить?',
+        noExplanation: 'Объяснение к этому вопросу пока не добавлено.',
+        hint_training: 'Ответ проверяется сразу.', hint_exam: '1 минута на вопрос, не больше 20 вопросов. Результат в конце.',
+        hint_mistakes: 'Вопросы, где вы ошиблись, с объяснениями.' }
+};
+
+const $ = id => document.getElementById(id);
+const load = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
+
 let currentUser = null;
-let currentLanguage = 'kk';
-let currentMode = 'training';
-let currentTopic = null;
-let currentQuestionIndex = 0;
-let userAnswers = [];
-let currentMistakes = [];
-let answered = {}; // проверенные ответы: номер вопроса -> выбранный вариант
+let lang = load('language') || 'kk';
+let mode = 'training';
+let quiz = null;        // { mode, items, i, picks, checked, deadline, finished }
+let timerId = null;
+let userData = emptyData();
 
-// Делаем функции доступными для кнопок в HTML
-window.setLanguage = setLanguage;
-window.showRegister = showRegister;
-window.showLogin = showLogin;
-window.register = register;
-window.login = login;
-window.logout = logout;
-window.startMode = startMode;
-window.backToMenu = backToMenu;
-window.checkAnswer = checkAnswer;
-window.nextQuestion = nextQuestion;
-window.prevQuestion = prevQuestion;
-
-// Установка языка
-function setLanguage(lang) {
-    currentLanguage = lang;
-    document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
-    localStorage.setItem('language', lang);
-}
-
-// Показать форму регистрации
-function showRegister() {
-    document.getElementById('loginForm').style.display = 'none';
-    document.getElementById('registerForm').style.display = 'block';
-}
-
-// Показать форму входа
-function showLogin() {
-    document.getElementById('loginForm').style.display = 'block';
-    document.getElementById('registerForm').style.display = 'none';
-}
-
-// Регистрация
-async function register() {
-    const email = document.getElementById('regEmail').value;
-    const password = document.getElementById('regPassword').value;
-    const passwordConfirm = document.getElementById('regPasswordConfirm').value;
-    
-    if (password !== passwordConfirm) {
-        alert('Құпия сөздер сәйкес келмейді');
-        return;
-    }
-    
-    try {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-        
-        // Создаем документ пользователя в базе данных
-        await setDoc(doc(db, "users", user.uid), {
-            email: email,
-            progress: {},
-            mistakes: [],
-            stats: { totalAnswered: 0, correctAnswers: 0 },
-            createdAt: new Date().toISOString()
-        });
-        
-        showScreen('menuScreen');
-        loadUserData();
-    } catch (error) {
-        alert('Қате: ' + error.message);
-    }
-}
-
-// Вход
-async function login() {
-    const email = document.getElementById('loginEmail').value;
-    const password = document.getElementById('loginPassword').value;
-    
-    try {
-        await signInWithEmailAndPassword(auth, email, password);
-        showScreen('menuScreen');
-        loadUserData();
-    } catch (error) {
-        alert('Қате: ' + error.message);
-    }
-}
-
-// Выход
-async function logout() {
-    await signOut(auth);
-    currentUser = null;
-    showScreen('authScreen');
-}
-
-// Переключение экранов
-function showScreen(screenId) {
-    document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
-    document.getElementById(screenId).classList.add('active');
-}
-
-// Пустой прогресс (для нового пользователя или если база недоступна)
 function emptyData() {
     return { progress: {}, mistakes: [], stats: { totalAnswered: 0, correctAnswers: 0 } };
 }
 
-// Загрузка данных пользователя
+function shuffle(list) {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// ---------- язык и тема ----------
+function applyLanguage() {
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t[el.dataset.i18n]);
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t[el.dataset.i18nPh]);
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+    renderMenu();
+    if ($('quizScreen').classList.contains('active')) renderQuestion();
+    if ($('resultsScreen').classList.contains('active')) showResults();
+}
+
+function setLanguage(value) {
+    lang = value;
+    save('language', value);
+    applyLanguage();
+}
+
+function themeIcon() {
+    $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙';
+}
+
+function toggleTheme() {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    save('theme', next);
+    themeIcon();
+}
+
+// ---------- вход ----------
+function showRegister() { $('loginForm').hidden = true; $('registerForm').hidden = false; }
+function showLogin() { $('loginForm').hidden = false; $('registerForm').hidden = true; }
+
+async function register() {
+    const email = $('regEmail').value;
+    const password = $('regPassword').value;
+    if (password !== $('regPasswordConfirm').value) return alert(T[lang].mismatch);
+    try {
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(db, 'users', user.uid), { email, createdAt: new Date().toISOString() }, { merge: true });
+    } catch (error) {
+        alert(T[lang].error + error.message);
+    }
+}
+
+async function login() {
+    try {
+        await signInWithEmailAndPassword(auth, $('loginEmail').value, $('loginPassword').value);
+    } catch (error) {
+        alert(T[lang].error + error.message);
+    }
+}
+
+async function logout() {
+    stopTimer();
+    quiz = null;
+    await signOut(auth);
+}
+
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+}
+
+// ---------- данные ----------
+async function readData() {
+    const snapshot = await getDoc(doc(db, 'users', currentUser.uid));
+    return { ...emptyData(), ...(snapshot.exists() ? snapshot.data() : {}) };
+}
+
 async function loadUserData() {
-    // Темы показываем сразу, не дожидаясь ответа базы
-    const empty = emptyData();
-    updateStats(empty.stats, empty.progress);
-    renderTopics(empty.progress);
-
+    renderMenu();
     if (!currentUser) return;
-
     try {
-        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-        if (userDoc.exists()) {
-            const data = { ...emptyData(), ...userDoc.data() };
-            updateStats(data.stats, data.progress);
-            renderTopics(data.progress);
-        }
+        userData = await readData();
+        renderMenu();
     } catch (error) {
         console.error('Firestore:', error);
     }
 }
 
-// Обновление статистики
-function updateStats(stats, progress) {
-    const totalQuestions = questionsData.topics.reduce((sum, topic) => sum + topic.questions.length, 0);
-    document.getElementById('totalQuestionsCount').textContent = totalQuestions;
-    
-    const completedCount = Object.values(progress).reduce((sum, topicProgress) => sum + (topicProgress.completed || 0), 0);
-    document.getElementById('completedCount').textContent = completedCount;
-    
-    const accuracy = stats.totalAnswered > 0 
-        ? Math.round((stats.correctAnswers / stats.totalAnswered) * 100)
-        : 0;
-    document.getElementById('accuracyPercent').textContent = accuracy + '%';
+// записи идут по очереди, чтобы быстрые ответы не затирали друг друга
+let writeQueue = Promise.resolve();
+function saveAnswers(answers) {
+    if (!currentUser || !answers.length) return writeQueue;
+    writeQueue = writeQueue.then(async () => {
+        const data = await readData();
+        for (const { key, topicId, questionId, ok } of answers) {
+            data.stats.totalAnswered++;
+            if (ok) data.stats.correctAnswers++;
+            const topic = data.progress[topicId] || (data.progress[topicId] = { completed: 0, questions: {} });
+            if (!topic.questions[questionId]) topic.completed++;
+            topic.questions[questionId] = true;
+            data.mistakes = data.mistakes.filter(m => m !== key);
+            if (!ok) data.mistakes.push(key);
+        }
+        userData = data;
+        await setDoc(doc(db, 'users', currentUser.uid),
+            { stats: data.stats, progress: data.progress, mistakes: data.mistakes }, { merge: true });
+    }).catch(error => console.error('Firestore:', error));
+    return writeQueue;
 }
 
-// Отрисовка тем
-function renderTopics(progress) {
-    const topicsList = document.getElementById('topicsList');
-    topicsList.innerHTML = '';
-    
+// ---------- меню ----------
+function renderMenu() {
+    const t = T[lang];
+    const { stats, progress } = userData;
+    $('totalQuestionsCount').textContent = questionsData.topics.reduce((s, x) => s + x.questions.length, 0);
+    $('completedCount').textContent = Object.values(progress).reduce((s, x) => s + (x.completed || 0), 0);
+    $('accuracyPercent').textContent = (stats.totalAnswered ? Math.round(stats.correctAnswers / stats.totalAnswered * 100) : 0) + '%';
+    document.querySelectorAll('.mode-card').forEach(c => c.classList.toggle('active', c.dataset.mode === mode));
+    $('modeHint').textContent = t['hint_' + mode];
+
+    const list = $('topicsList');
+    list.innerHTML = '';
+    const add = (name, count, onclick) => {
+        const button = document.createElement('button');
+        button.className = 'btn topic-item';
+        button.append(Object.assign(document.createElement('span'), { textContent: name }),
+            Object.assign(document.createElement('small'), { textContent: count }));
+        button.onclick = onclick;
+        list.appendChild(button);
+    };
+    if (mode === 'exam') add('🎯 ' + t.allTopics, '', () => startQuiz('exam', null));
     questionsData.topics.forEach(topic => {
-        const topicProgress = progress[topic.id] || { completed: 0 };
-        const totalQuestions = topic.questions.length;
-        const completed = topicProgress.completed || 0;
-        
-        const topicDiv = document.createElement('div');
-        topicDiv.className = 'topic-item';
-        topicDiv.onclick = () => selectTopic(topic.id);
-        
-        topicDiv.innerHTML = `
-            <span>${topic.name[currentLanguage]}</span>
-            <span class="topic-progress">${completed}/${totalQuestions}</span>
-        `;
-        
-        topicsList.appendChild(topicDiv);
+        const done = (progress[topic.id] || {}).completed || 0;
+        add(topic.name[lang], done + '/' + topic.questions.length, () => startQuiz(mode === 'exam' ? 'exam' : 'training', topic.id));
     });
 }
 
-// Галочка на выбранном режиме и его название над вопросом
-function setMode(mode) {
-    currentMode = mode;
-    document.querySelectorAll('.mode-card').forEach(card => {
-        card.classList.toggle('active', card.dataset.mode === mode);
-    });
-    const title = document.querySelector(`.mode-card[data-mode="${mode}"] h3`).textContent;
-    document.getElementById('modeLabel').textContent = '✓ ' + title;
+function startMode(value) {
+    mode = value;
+    renderMenu();
+    if (value === 'mistakes') startMistakes();
 }
 
-// Выбор режима
-function startMode(mode) {
-    setMode(mode);
-    currentTopic = null;
-    
-    if (mode === 'mistakes') {
-        loadMistakes();
+// ---------- вопросы ----------
+function makeItem(topic, question) {
+    return { key: topic.id + '_' + question.id, topicId: topic.id, questionId: question.id, question,
+        order: shuffle(question.answers.map((_, i) => i)) };
+}
+
+function startQuiz(quizMode, topicId) {
+    let items = questionsData.topics
+        .filter(t => topicId === null || t.id === topicId)
+        .flatMap(t => t.questions.map(q => makeItem(t, q)));
+    if (quizMode === 'exam') items = shuffle(items).slice(0, 20);
+    begin(quizMode, items);
+}
+
+async function startMistakes() {
+    if (!currentUser) return;
+    try {
+        await writeQueue;
+        userData = await readData();
+    } catch (error) {
+        return alert(T[lang].error + error.message);
     }
+    const items = userData.mistakes.map(key => {
+        const [topicId, questionId] = key.split('_').map(Number);
+        const topic = questionsData.topics.find(t => t.id === topicId);
+        const question = topic && topic.questions.find(q => q.id === questionId);
+        return question && makeItem(topic, question);
+    }).filter(Boolean);
+    if (!items.length) {
+        alert(T[lang].noMistakes);
+        mode = 'training';
+        return renderMenu();
+    }
+    begin('mistakes', items);
 }
 
-// Выбор темы
-function selectTopic(topicId) {
-    // по теме нельзя идти в режиме ошибок
-    setMode(currentMode === 'mistakes' ? 'training' : currentMode);
-    currentTopic = topicId;
-    currentQuestionIndex = 0;
-    userAnswers = [];
-    answered = {};
-    
+function begin(quizMode, items) {
+    stopTimer();
+    mode = quizMode;
+    quiz = { mode: quizMode, items, i: 0, picks: [], checked: [], finished: false };
+    if (quizMode === 'exam') {
+        quiz.deadline = Date.now() + items.length * 60000;
+        timerId = setInterval(tick, 500);
+        tick();
+    }
+    $('timer').hidden = quizMode !== 'exam';
     showScreen('quizScreen');
-    loadQuestion();
+    renderQuestion();
 }
 
-// Загрузка вопроса
-function loadQuestion() {
-    const topic = questionsData.topics.find(t => t.id === currentTopic);
-    if (!topic) return;
-    
-    const question = topic.questions[currentQuestionIndex];
-    if (!question) return;
-    
-    document.getElementById('currentQuestion').textContent = currentQuestionIndex + 1;
-    document.getElementById('totalQuestions').textContent = topic.questions.length;
-    document.getElementById('questionText').textContent = question.question[currentLanguage];
-    
-    const answersContainer = document.getElementById('answersContainer');
-    answersContainer.innerHTML = '';
-    
-    question.answers.forEach((answer, index) => {
-        const answerDiv = document.createElement('div');
-        answerDiv.className = 'answer-option';
-        answerDiv.textContent = answer[currentLanguage];
-        answerDiv.onclick = () => selectAnswer(index);
-        answersContainer.appendChild(answerDiv);
+function tick() {
+    const left = Math.max(0, Math.ceil((quiz.deadline - Date.now()) / 1000));
+    $('timer').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+    $('timer').classList.toggle('low', left <= 60);
+    if (left === 0) endExam();
+}
+
+function stopTimer() {
+    clearInterval(timerId);
+    timerId = null;
+}
+
+function explanationHtml(key, always) {
+    const e = (window.explanations || {})[key];
+    if (e) return `<p><b>ҚАЗ:</b> ${e.kk}</p><p><b>РУС:</b> ${e.ru}</p>`;
+    return always ? `<p>${T[lang].noExplanation}</p>` : '';
+}
+
+function renderQuestion() {
+    const t = T[lang];
+    const { items, i } = quiz;
+    const item = items[i];
+    const exam = quiz.mode === 'exam';
+    const checked = !!quiz.checked[i];
+    const last = i === items.length - 1;
+
+    $('currentQuestion').textContent = i + 1;
+    $('totalQuestions').textContent = items.length;
+    $('barFill').style.width = (i + 1) / items.length * 100 + '%';
+    $('modeLabel').textContent = '✓ ' + t[quiz.mode];
+    $('questionText').textContent = item.question.question[lang];
+
+    const box = $('answersContainer');
+    box.innerHTML = '';
+    item.order.forEach(index => {
+        const answer = item.question.answers[index];
+        const button = document.createElement('button');
+        button.className = 'answer-option';
+        button.textContent = answer[lang];
+        if (checked && answer.correct) button.classList.add('correct');
+        else if (checked && quiz.picks[i] === index) button.classList.add('incorrect');
+        else if (quiz.picks[i] === index) button.classList.add('selected');
+        button.disabled = checked;
+        button.onclick = () => { quiz.picks[i] = index; renderQuestion(); };
+        box.appendChild(button);
     });
-    
-    showState(question);
+
+    const html = checked ? explanationHtml(item.key, quiz.mode === 'mistakes') : '';
+    $('explanation').innerHTML = html;
+    $('explanation').hidden = !html;
+
+    $('prevBtn').disabled = i === 0;
+    $('checkBtn').hidden = exam || checked;
+    $('nextBtn').textContent = last ? t.finish : t.next;
+    $('finishBtn').hidden = !exam;
 }
 
-// Загрузка вопроса из ошибок
-function loadMistakeQuestion() {
-    if (currentQuestionIndex >= currentMistakes.length) {
-        showResults();
-        return;
-    }
-    
-    const mistakeId = currentMistakes[currentQuestionIndex];
-    const [topicIdStr, questionIdStr] = mistakeId.split('_');
-    const topicId = parseInt(topicIdStr);
-    const questionId = parseInt(questionIdStr);
-    
-    const topic = questionsData.topics.find(t => t.id === topicId);
-    if (!topic) {
-        currentQuestionIndex++;
-        loadMistakeQuestion();
-        return;
-    }
-    
-    const question = topic.questions.find(q => q.id === questionId);
-    if (!question) {
-        currentQuestionIndex++;
-        loadMistakeQuestion();
-        return;
-    }
-    
-    document.getElementById('currentQuestion').textContent = currentQuestionIndex + 1;
-    document.getElementById('totalQuestions').textContent = currentMistakes.length;
-    document.getElementById('questionText').textContent = question.question[currentLanguage];
-    
-    const answersContainer = document.getElementById('answersContainer');
-    answersContainer.innerHTML = '';
-    
-    question.answers.forEach((answer, index) => {
-        const answerDiv = document.createElement('div');
-        answerDiv.className = 'answer-option';
-        answerDiv.textContent = answer[currentLanguage];
-        answerDiv.onclick = () => selectAnswer(index);
-        answersContainer.appendChild(answerDiv);
-    });
-    
-    showState(question);
-}
-
-// Кнопки перехода и уже проверенный ответ
-function showState(question) {
-    const total = currentTopic === 'mistakes'
-        ? currentMistakes.length
-        : questionsData.topics.find(t => t.id === currentTopic).questions.length;
-    const saved = answered[currentQuestionIndex];
-    
-    document.getElementById('prevBtn').disabled = currentQuestionIndex === 0;
-    document.getElementById('nextBtn').textContent = currentQuestionIndex === total - 1 ? 'Аяқтау' : 'Келесі →';
-    document.getElementById('checkBtn').style.display = saved === undefined ? 'block' : 'none';
-    if (saved !== undefined) markAnswers(question, saved);
-}
-
-// Подсветка правильного и неправильного ответа
-function markAnswers(question, selectedIndex) {
-    document.querySelectorAll('.answer-option').forEach((el, i) => {
-        if (question.answers[i].correct) {
-            el.classList.add('correct');
-        } else if (i === selectedIndex) {
-            el.classList.add('incorrect');
-        }
-        el.onclick = null;
-    });
-}
-
-// Предыдущий вопрос
 function prevQuestion() {
-    if (currentQuestionIndex === 0) return;
-    currentQuestionIndex--;
-    if (currentTopic === 'mistakes') loadMistakeQuestion();
-    else loadQuestion();
+    if (quiz.i > 0) { quiz.i--; renderQuestion(); }
 }
 
-// Выбор ответа
-function selectAnswer(index) {
-    document.querySelectorAll('.answer-option').forEach((el, i) => {
-        el.classList.toggle('selected', i === index);
-    });
-}
-
-// Проверка ответа
-async function checkAnswer() {
-    const selectedAnswer = document.querySelector('.answer-option.selected');
-    if (!selectedAnswer) {
-        alert('Жауапты таңдаңыз');
-        return;
-    }
-    
-    const selectedIndex = Array.from(document.querySelectorAll('.answer-option')).indexOf(selectedAnswer);
-    
-    let question;
-    if (currentTopic === 'mistakes') {
-        const mistakeId = currentMistakes[currentQuestionIndex];
-        const [topicIdStr, questionIdStr] = mistakeId.split('_');
-        const topic = questionsData.topics.find(t => t.id === parseInt(topicIdStr));
-        question = topic.questions.find(q => q.id === parseInt(questionIdStr));
-    } else {
-        const topic = questionsData.topics.find(t => t.id === currentTopic);
-        question = topic.questions[currentQuestionIndex];
-    }
-    
-    const isCorrect = question.answers[selectedIndex].correct;
-    
-    answered[currentQuestionIndex] = selectedIndex;
-    markAnswers(question, selectedIndex);
-    
-    userAnswers.push({
-        questionId: question.id,
-        topicId: currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic,
-        correct: isCorrect
-    });
-    
-    document.getElementById('checkBtn').style.display = 'none';
-
-    await updateUserStats(isCorrect, question.id, currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic);
-}
-
-// Обновление статистики пользователя
-async function updateUserStats(isCorrect, questionId, topicId) {
-    if (!currentUser) return;
-    
-    const userRef = doc(db, "users", currentUser.uid);
-    try {
-    const userDoc = await getDoc(userRef);
-    const data = { ...emptyData(), ...(userDoc.exists() ? userDoc.data() : {}) };
-    
-    data.stats.totalAnswered++;
-    if (isCorrect) data.stats.correctAnswers++;
-    
-    if (!data.progress[topicId]) {
-        data.progress[topicId] = { completed: 0, questions: {} };
-    }
-    
-    if (!data.progress[topicId].questions[questionId]) {
-        data.progress[topicId].completed++;
-    }
-    data.progress[topicId].questions[questionId] = true;
-    
-    const mistakeKey = `${topicId}_${questionId}`;
-    if (!isCorrect) {
-        if (!data.mistakes.includes(mistakeKey)) {
-            data.mistakes.push(mistakeKey);
-        }
-    } else {
-        data.mistakes = data.mistakes.filter(m => m !== mistakeKey);
-    }
-    
-    await setDoc(userRef, {
-        stats: data.stats,
-        progress: data.progress,
-        mistakes: data.mistakes
-    }, { merge: true });
-    } catch (error) {
-        console.error('Firestore:', error);
-    }
-}
-
-// Следующий вопрос
 function nextQuestion() {
-    if (currentTopic === 'mistakes') {
-        currentQuestionIndex++;
-        loadMistakeQuestion();
-    } else {
-        const topic = questionsData.topics.find(t => t.id === currentTopic);
-        if (!topic) return;
-        
-        currentQuestionIndex++;
-        
-        if (currentQuestionIndex >= topic.questions.length) {
-            showResults();
-        } else {
-            loadQuestion();
+    if (quiz.i < quiz.items.length - 1) { quiz.i++; renderQuestion(); }
+    else if (quiz.mode === 'exam') finishExam();
+    else showResults();
+}
+
+function result(item, pick) {
+    return { key: item.key, topicId: item.topicId, questionId: item.questionId, ok: !!item.question.answers[pick].correct };
+}
+
+function checkAnswer() {
+    const { i } = quiz;
+    if (quiz.picks[i] === undefined) return alert(T[lang].pick);
+    quiz.checked[i] = true;
+    renderQuestion();
+    saveAnswers([result(quiz.items[i], quiz.picks[i])]);
+}
+
+function finishExam() {
+    const unanswered = quiz.items.some((_, i) => quiz.picks[i] === undefined);
+    if (unanswered && !confirm(T[lang].unanswered)) return;
+    endExam();
+}
+
+function endExam() {
+    if (!quiz || quiz.finished) return;
+    quiz.finished = true;
+    stopTimer();
+    saveAnswers(quiz.items.map((item, i) => quiz.picks[i] === undefined ? null : result(item, quiz.picks[i])).filter(Boolean));
+    showResults();
+}
+
+function showResults() {
+    const t = T[lang];
+    const exam = quiz.mode === 'exam';
+    // на экзамене вопрос без ответа считается неверным
+    const counted = quiz.items.map((item, i) => ({ item, pick: quiz.picks[i] }))
+        .filter((_, i) => exam || quiz.checked[i]);
+    const correct = counted.filter(x => x.pick !== undefined && x.item.question.answers[x.pick].correct).length;
+    $('correctCount').textContent = correct;
+    $('incorrectCount').textContent = counted.length - correct;
+    $('scorePercent').textContent = (counted.length ? Math.round(correct / counted.length * 100) : 0) + '%';
+
+    const review = $('review');
+    review.innerHTML = '';
+    if (exam) counted.forEach(({ item, pick }, n) => {
+        const q = item.question;
+        const ok = pick !== undefined && q.answers[pick].correct;
+        const card = document.createElement('div');
+        card.className = 'card';
+        const line = (text, cls) => card.appendChild(Object.assign(document.createElement('p'), { textContent: text, className: cls || '' }));
+        line((n + 1) + '. ' + q.question[lang]);
+        line((ok ? '✓ ' : '✗ ') + t.yours + ': ' + (pick === undefined ? t.none : q.answers[pick][lang]), ok ? 'ok' : 'bad');
+        if (!ok) {
+            line(t.right + ': ' + q.answers.find(a => a.correct)[lang], 'ok');
+            const html = explanationHtml(item.key, false);
+            if (html) card.insertAdjacentHTML('beforeend', `<div class="explanation">${html}</div>`);
         }
-    }
+        review.appendChild(card);
+    });
+    showScreen('resultsScreen');
 }
 
-// Загрузка ошибок
-async function loadMistakes() {
-    if (!currentUser) return;
-    
-    let data = emptyData();
-    try {
-        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-        if (userDoc.exists()) data = { ...data, ...userDoc.data() };
-    } catch (error) {
-        alert('Қате: ' + error.message);
-        return;
-    }
-    
-    if (!data.mistakes || data.mistakes.length === 0) {
-        alert('Қателер жоқ');
-        setMode('training');
-        backToMenu();
-        return;
-    }
-    
-    currentTopic = 'mistakes';
-    currentQuestionIndex = 0;
-    userAnswers = [];
-    currentMistakes = data.mistakes;
-    answered = {};
-    
-    showScreen('quizScreen');
-    loadMistakeQuestion();
-}
-
-// Возврат в меню
 function backToMenu() {
+    if (quiz && quiz.mode === 'exam' && !quiz.finished && !confirm(T[lang].leave)) return;
+    stopTimer();
+    quiz = null;
     showScreen('menuScreen');
     loadUserData();
 }
 
-// Показ результатов
-function showResults() {
-    const correct = userAnswers.filter(a => a.correct).length;
-    const incorrect = userAnswers.length - correct;
-    const score = userAnswers.length > 0 ? Math.round((correct / userAnswers.length) * 100) : 0;
-    
-    document.getElementById('correctCount').textContent = correct;
-    document.getElementById('incorrectCount').textContent = incorrect;
-    document.getElementById('scorePercent').textContent = score + '%';
-    
-    showScreen('resultsScreen');
-}
+Object.assign(window, { setLanguage, toggleTheme, showRegister, showLogin, register, login, logout,
+    startMode, backToMenu, checkAnswer, nextQuestion, prevQuestion, finishExam });
 
-// Следим за состоянием авторизации
-onAuthStateChanged(auth, (user) => {
-    if (user) {
-        currentUser = user;
-        showScreen('menuScreen');
-        loadUserData();
-    } else {
-        currentUser = null;
-        showScreen('authScreen');
-    }
+themeIcon();
+applyLanguage();
+
+onAuthStateChanged(auth, user => {
+    currentUser = user;
+    userData = emptyData();
+    stopTimer();
+    quiz = null;
+    showScreen(user ? 'menuScreen' : 'authScreen');
+    if (user) loadUserData();
 });
