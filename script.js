@@ -1,38 +1,20 @@
+// 1. Импорты из Firebase SDK
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } 
-    from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, updateDoc } 
-    from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
 
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+// 2. ТВОЯ реальная конфигурация Firebase (уже вставлена!)
 const firebaseConfig = {
   apiKey: "AIzaSyBldsauwYpaRas28xh6CpUTi5r--_Q1WVs",
   authDomain: "ent-himiyaanorg.firebaseapp.com",
   projectId: "ent-himiyaanorg",
   storageBucket: "ent-himiyaanorg.firebasestorage.app",
   messagingSenderId: "698482182906",
-  appId: "1:698482182906:web:629750c08772317a045743",
-  measurementId: "G-TRQ18KWCM7"
+  appId: "1:698482182906:web:fb848e17702d4511045743",
+  measurementId: "G-PNT10L8DF5"
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-const firebaseConfig = {
-    apiKey: "ТВОЙ_API_KEY",
-    authDomain: "ТВОЙ_PROJECT.firebaseapp.com",
-    projectId: "ТВОЙ_PROJECT_ID",
-    storageBucket: "ТВОЙ_PROJECT.appspot.com",
-    messagingSenderId: "ТВОЙ_SENDER_ID",
-    appId: "ТВОЙ_APP_ID"
-};
-
+// 3. Инициализация Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -44,8 +26,9 @@ let currentMode = null;
 let currentTopic = null;
 let currentQuestionIndex = 0;
 let userAnswers = [];
+let currentMistakes = [];
 
-// Делаем функции доступными из HTML
+// Делаем функции доступными для кнопок в HTML
 window.setLanguage = setLanguage;
 window.showRegister = showRegister;
 window.showLogin = showLogin;
@@ -92,6 +75,7 @@ async function register() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;
         
+        // Создаем документ пользователя в базе данных
         await setDoc(doc(db, "users", user.uid), {
             email: email,
             progress: {},
@@ -230,6 +214,51 @@ function loadQuestion() {
     document.getElementById('nextBtn').style.display = 'none';
 }
 
+// Загрузка вопроса из ошибок
+function loadMistakeQuestion() {
+    if (currentQuestionIndex >= currentMistakes.length) {
+        showResults();
+        return;
+    }
+    
+    const mistakeId = currentMistakes[currentQuestionIndex];
+    const [topicIdStr, questionIdStr] = mistakeId.split('_');
+    const topicId = parseInt(topicIdStr);
+    const questionId = parseInt(questionIdStr);
+    
+    const topic = questionsData.topics.find(t => t.id === topicId);
+    if (!topic) {
+        currentQuestionIndex++;
+        loadMistakeQuestion();
+        return;
+    }
+    
+    const question = topic.questions.find(q => q.id === questionId);
+    if (!question) {
+        currentQuestionIndex++;
+        loadMistakeQuestion();
+        return;
+    }
+    
+    document.getElementById('currentQuestion').textContent = currentQuestionIndex + 1;
+    document.getElementById('totalQuestions').textContent = currentMistakes.length;
+    document.getElementById('questionText').textContent = question.question[currentLanguage];
+    
+    const answersContainer = document.getElementById('answersContainer');
+    answersContainer.innerHTML = '';
+    
+    question.answers.forEach((answer, index) => {
+        const answerDiv = document.createElement('div');
+        answerDiv.className = 'answer-option';
+        answerDiv.textContent = answer[currentLanguage];
+        answerDiv.onclick = () => selectAnswer(index);
+        answersContainer.appendChild(answerDiv);
+    });
+    
+    document.getElementById('checkBtn').style.display = 'block';
+    document.getElementById('nextBtn').style.display = 'none';
+}
+
 // Выбор ответа
 function selectAnswer(index) {
     document.querySelectorAll('.answer-option').forEach((el, i) => {
@@ -246,8 +275,18 @@ async function checkAnswer() {
     }
     
     const selectedIndex = Array.from(document.querySelectorAll('.answer-option')).indexOf(selectedAnswer);
-    const topic = questionsData.topics.find(t => t.id === currentTopic);
-    const question = topic.questions[currentQuestionIndex];
+    
+    let question;
+    if (currentTopic === 'mistakes') {
+        const mistakeId = currentMistakes[currentQuestionIndex];
+        const [topicIdStr, questionIdStr] = mistakeId.split('_');
+        const topic = questionsData.topics.find(t => t.id === parseInt(topicIdStr));
+        question = topic.questions.find(q => q.id === parseInt(questionIdStr));
+    } else {
+        const topic = questionsData.topics.find(t => t.id === currentTopic);
+        question = topic.questions[currentQuestionIndex];
+    }
+    
     const isCorrect = question.answers[selectedIndex].correct;
     
     document.querySelectorAll('.answer-option').forEach((el, i) => {
@@ -261,11 +300,11 @@ async function checkAnswer() {
     
     userAnswers.push({
         questionId: question.id,
-        topicId: currentTopic,
+        topicId: currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic,
         correct: isCorrect
     });
     
-    await updateUserStats(isCorrect, question.id, currentTopic);
+    await updateUserStats(isCorrect, question.id, currentTopic === 'mistakes' ? parseInt(currentMistakes[currentQuestionIndex].split('_')[0]) : currentTopic);
     
     document.getElementById('checkBtn').style.display = 'none';
     document.getElementById('nextBtn').style.display = 'block';
@@ -291,12 +330,13 @@ async function updateUserStats(isCorrect, questionId, topicId) {
     }
     data.progress[topicId].questions[questionId] = true;
     
+    const mistakeKey = `${topicId}_${questionId}`;
     if (!isCorrect) {
-        if (!data.mistakes.includes(`${topicId}_${questionId}`)) {
-            data.mistakes.push(`${topicId}_${questionId}`);
+        if (!data.mistakes.includes(mistakeKey)) {
+            data.mistakes.push(mistakeKey);
         }
     } else {
-        data.mistakes = data.mistakes.filter(m => m !== `${topicId}_${questionId}`);
+        data.mistakes = data.mistakes.filter(m => m !== mistakeKey);
     }
     
     await updateDoc(userRef, {
@@ -308,15 +348,20 @@ async function updateUserStats(isCorrect, questionId, topicId) {
 
 // Следующий вопрос
 function nextQuestion() {
-    const topic = questionsData.topics.find(t => t.id === currentTopic);
-    if (!topic) return;
-    
-    currentQuestionIndex++;
-    
-    if (currentQuestionIndex >= topic.questions.length) {
-        showResults();
+    if (currentTopic === 'mistakes') {
+        currentQuestionIndex++;
+        loadMistakeQuestion();
     } else {
-        loadQuestion();
+        const topic = questionsData.topics.find(t => t.id === currentTopic);
+        if (!topic) return;
+        
+        currentQuestionIndex++;
+        
+        if (currentQuestionIndex >= topic.questions.length) {
+            showResults();
+        } else {
+            loadQuestion();
+        }
     }
 }
 
@@ -329,14 +374,17 @@ async function loadMistakes() {
     
     if (!data.mistakes || data.mistakes.length === 0) {
         alert('Қателер жоқ');
+        backToMenu();
         return;
     }
     
     currentTopic = 'mistakes';
     currentQuestionIndex = 0;
     userAnswers = [];
+    currentMistakes = data.mistakes;
     
     showScreen('quizScreen');
+    loadMistakeQuestion();
 }
 
 // Возврат в меню
@@ -349,7 +397,7 @@ function backToMenu() {
 function showResults() {
     const correct = userAnswers.filter(a => a.correct).length;
     const incorrect = userAnswers.length - correct;
-    const score = Math.round((correct / userAnswers.length) * 100);
+    const score = userAnswers.length > 0 ? Math.round((correct / userAnswers.length) * 100) : 0;
     
     document.getElementById('correctCount').textContent = correct;
     document.getElementById('incorrectCount').textContent = incorrect;
