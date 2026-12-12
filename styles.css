@@ -411,3 +411,27 @@ a:hover {
     }
     .mode-card h3 { margin: 0; font-size: 13px; }
 }
+
+/* Выбранный режим */
+.mode-card { position: relative; border: 3px solid transparent; }
+.mode-card.active { border-color: #4caf50; }
+.mode-card.active::after {
+    content: '✓';
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    text-align: center;
+    border-radius: 50%;
+    background: #4caf50;
+    color: white;
+    font-weight: bold;
+}
+.mode-label {
+    color: white;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 12px;
+}
